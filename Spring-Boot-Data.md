@@ -296,7 +296,211 @@ public class CategoryDaoImpl implements CategoryDao {
 }
 ```
 ---------------------------- CallableStatement
+```java
+@Repository
+public class CategoryDaoImpl implements CategoryDao {
+    @Autowired
+    private DBConfig dbConfig;
 
+    @Override
+    public void createCategoryTable() {
+        try {
+            String sql = "CREATE TABLE IF NOT EXISTS Category(" +
+                            "catId INT AUTO_INCREMENT PRIMARY KEY," +
+                            "catName VARCHAR(255) NOT NULL" +
+                        ")ENGINE=INNODB";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public void dropCategoryTable() {
+        try {
+            String sql = "DROP TABLE IF EXISTS Category";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public void createAddCategoryProcedure() {
+        try {
+            String sql = "CREATE PROCEDURE addCategory(" +
+                    "IN name VARCHAR(255), OUT result INTEGER)" +
+                    "BEGIN " +
+                    "DECLARE EXIT HANDLER FOR SQLEXCEPTION SET result = -1;" +
+                    "INSERT INTO Category(catName) VALUES (name);" +
+                    "SELECT LAST_INSERT_ID() INTO result;" +
+                    "END";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public int add(String catName) {
+        int executedRow = -1;
+        try {
+            CallableStatement callableStatement = dbConfig.getConnection().prepareCall("{call addCategory(?,?)}");
+            callableStatement.setString(1, catName);
+            callableStatement.registerOutParameter(2, Types.INTEGER);
+            callableStatement.executeUpdate();
+            executedRow = callableStatement.getInt(2);
+            callableStatement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return executedRow;
+    }
+
+    @Override
+    public void createEditCategoryProcedure() {
+        try {
+            String sql = "CREATE PROCEDURE editCategory(" +
+                    "IN id INTEGER, IN name VARCHAR(255), OUT result INTEGER)" +
+                    "BEGIN " +
+                    "DECLARE EXIT HANDLER FOR SQLEXCEPTION SET result = 0;" +
+                    "UPDATE Category SET catName = name WHERE catId = id; " +
+                    "SELECT ROW_COUNT() INTO result;" +
+                    "END";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public int edit(Category category) {
+        int executedRow = 0;
+        try {
+            CallableStatement callableStatement = dbConfig.getConnection().prepareCall("{call editCategory(?,?,?)}");
+            callableStatement.setInt(1, category.getCatId());
+            callableStatement.setString(2, category.getCatName());
+            callableStatement.registerOutParameter(3, Types.INTEGER);
+            callableStatement.executeUpdate();
+            executedRow = callableStatement.getInt(3);
+            callableStatement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return executedRow;
+    }
+
+    @Override
+    public void createFindByIdCategoryProcedure() {
+        try {
+            String sql = "CREATE PROCEDURE findByIdCategory(" +
+                    "IN id INTEGER, OUT cat_id INTEGER, OUT cat_name VARCHAR(255))" +
+                    "BEGIN " +
+                    "SELECT catId, catName INTO cat_id, cat_name FROM Category WHERE catId = id;" +
+                    "END";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public Category findById(int id) {
+        Category category = null;
+        try {
+            CallableStatement callableStatement = dbConfig.getConnection().prepareCall("{call findByIdCategory(?,?,?)}");
+            callableStatement.setInt(1, id);
+            callableStatement.registerOutParameter(2, Types.INTEGER);
+            callableStatement.registerOutParameter(3, Types.VARCHAR);
+            callableStatement.executeQuery();
+            if(callableStatement.getInt(2) != 0 && callableStatement.getString(3) != null) {
+                category = new Category(callableStatement.getInt(2), callableStatement.getString(3));
+            }
+            callableStatement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return category;
+    }
+
+    @Override
+    public void createFindAllCategoriesProcedure() {
+        try {
+            String sql = "CREATE PROCEDURE findAllCategories()" +
+                    "BEGIN " +
+                    "SELECT catId, catName FROM Category;" +
+                    "END";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public List<Category> findAll() {
+        List<Category> categories = new ArrayList<>();
+        try {
+            CallableStatement callableStatement = dbConfig.getConnection().prepareCall("{call findAllCategories()}");
+            ResultSet result = callableStatement.executeQuery();
+            while(result.next()) {
+                Category category = new Category();
+                category.setCatId(result.getInt(1));
+                category.setCatName(result.getString(2));
+                categories.add(category);
+            }
+            result.close();
+            callableStatement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return categories;
+    }
+
+    @Override
+    public void createDeleteCategoryProcedure() {
+        try {
+            String sql = "CREATE PROCEDURE deleteCategory(" +
+                    "IN id INTEGER, OUT result INTEGER)" +
+                    "BEGIN " +
+                    "DECLARE EXIT HANDLER FOR SQLEXCEPTION SET result = 0;" +
+                    "DELETE FROM Category WHERE catId = id; " +
+                    "SELECT ROW_COUNT() INTO result;" +
+                    "END";
+            Statement statement = dbConfig.getConnection().createStatement();
+            statement.execute(sql);
+            statement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public int delete(int id) {
+        int executedRow = 0;
+        try {
+            CallableStatement callableStatement = dbConfig.getConnection().prepareCall("{call deleteCategory(?)}");
+            callableStatement.setInt(1, id);
+            executedRow = callableStatement.executeUpdate();
+            callableStatement.close();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return executedRow;
+    }
+}
+```
 ### v. Spring JDBC JdbcTemplate
 ## 2. Spring Hibernate
 ## 3. Spring JPA
